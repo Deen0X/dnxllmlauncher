@@ -1,0 +1,14 @@
+## Sesion 2026-12-22: Launcher de LLM (modo autónomo)
+- Generado el proyecto completo en `app/`: backend stdlib, catálogo, UI vanilla con Fluent 2 (tokens CSS), i18n EN/ES.
+- Añadido systray (pystray+pillow): abrir interfaz, abrir chat, cambiar modelo (switch), salir; tooltip con el modelo cargado.
+- Añadido chat SSE (`/api/chat` + `chat.html`) y botón Chat en la UI.
+- Verificado: API lanzar/parar con strata-ud real, readiness y model_api_id con fake server, chat 409 sin motor, UI sin errores en navegador.
+- Corregido: `{port}` en args_template de Strata/PolyStrata (antes 18888 literal), favicon 404 y proceso zombie del launcher (nombre python3.12.exe).
+- Próximo paso: que el usuario pruebe `app/run.cmd` (systray incluido) y lance un motor; luego /updateproject.
+- Añadido ejecutable autocontenido (`DNXLLMLauncher.exe`, PyInstaller onefile/noconsole) con la configuración fuera; `build.cmd` y `run.cmd` actualizados.
+- Creado `instructionsllm.md` (raíz del proyecto): instrucciones para que un LLM complete `catalog.json` en otra máquina (detección de rutas/ids, prueba de humo, prohibiciones).
+
+## Sesion YYYY-MM-DD: Inicializacion del Proyecto
+- Workflow de IA inicializado desde template.
+- Bootstrap verificado: Memory.txt + Summary.txt + ToDo.txt cargados.
+- Pendiente: completar seccion 1 de Memory.txt (contexto del proyecto).

@@ -1,0 +1,59 @@
+# Knowledge Index
+
+> Este archivo es el INDICE de contexto. El bootstrap lo lee siempre.
+> Objetivo: que un chat nuevo entienda el proyecto sin re-analizar el codigo.
+
+## 1. Proyecto (obligatorio, rellenar al iniciar)
+
+- **Nombre:** DNX LLM Launcher
+- **Stack principal:** Python 3 stdlib (backend) + HTML/CSS/JS vanilla (UI), sin dependencias externas
+- **Ruta de la solucion:** `DNXLLMLauncher/app/`
+- **Entry points clave:** `app/server.py` (UI+API en 18890), `app/run.cmd` (arranque), `app/catalog.json` (motores/modelos)
+- **Arquitectura (1 parrafo):** Servidor HTTP local que sirve la UI estatica y una API JSON (`/api/catalog|status|launch|stop|logs`). El backend lee `catalog.json` (motores, modelos, plantillas de lanzamiento y velocidades de referencia), lanza el motor elegido con `subprocess` (plantilla de args + env + cwd), espera readiness con `GET /v1/models` y para el arbol de procesos con `taskkill /T /F`. Un solo motor a la vez.
+
+## 2. Decisiones Tecnicas Permanentes
+
+> Solo decisiones DURADERAS (no tareas ni estados). Formato: `- [YYYY-MM-DD] decision -- motivo`
+
+- [2026-12-22] Catalogo self-contained en `app/catalog.json` -- el launcher no depende de `General/motores-modelos.json` en tiempo de ejecucion; ese fichero es la fuente para regenerar el catalogo.
+- [2026-12-22] Un solo motor corriendo a la vez -- el puerto del motor (18888 por defecto) es unico; evitar colisiones de VRAM.
+- [2026-12-22] Magnitude fuerza puerto 18888 -- su proxy esta fijo en 18888→10100.
+- [2026-12-22] Tokens Fluent 2 como variables CSS propias en `styles.css` -- app vanilla sin CDN; los hex solo viven ahi.
+- [2026-12-22] Systray opcional (pystray+pillow) + chat SSE vía `/api/chat` -- requisitos del usuario; sin dependencias el launcher cae a UI web sola.
+- [2026-12-22] Ejecutable autocontenido (PyInstaller --onefile --noconsole); la configuración (catalog.json, locales/strings.tsv, logs) vive junto al .exe.
+- [2026-12-22] `instructionsllm.md` en la raíz: contrato para que un LLM complete catalog.json en otra máquina (detección + prueba de humo, sin inventar).
+
+## 3. Trampas Conocidas (Gotchas)
+
+> Errores que ya se cometieron y no deben repetirse. Leer antes de tocar código.
+
+- El `args_template` de Strata/PolyStrata debe llevar `{port}`, no `18888` literal (fallo detectado y corregido en catalog.json).
+- El motor IQ4_XS de otra sesion puede ocupar 18888; usar otro puerto de prueba (18891) antes de matar procesos ajenos.
+- `port_free` con bind 0.0.0.0 no detecta sockets ligados solo a 127.0.0.1 (irrelevante: los motores liguan 0.0.0.0).
+
+## 4. Convenciones
+
+- Idioma de codigo: Python (backend) y JavaScript vanilla (UI), comentarios en espanol.
+- Idioma de commits: (sin repo git)
+- Formato / estilo: sin formatter; seguir el estilo existente.
+- Nombrado: ficheros en minusculas con guiones; IDs de motor/modelo en minusculas.
+- UI: ingles + espanol real desde el inicio via `app/locales/strings.tsv` (clave = frase inglesa).
+
+## 5. Dominios (RAG)
+
+> Leer solo el dominio relevante al area de trabajo de la sesion.
+
+| Dominio | Fichero | Contenido |
+|---|---|---|
+| `ui_patterns` | `.context/memory/ui_patterns.txt` | Patrones UI, componentes, estilos |
+| `architecture` | `.context/memory/architecture.txt` | Arquitectura, patrones de diseno, flujos |
+| `integration` | `.context/memory/integration.txt` | APIs, servicios externos |
+| `data` | `.context/memory/data.txt` | Modelos, BBDD, migraciones |
+| `testing` | `.context/memory/testing.txt` | Estrategias, fixtures, comandos de test |
+
+## 6. Comandos del Proyecto
+
+- **Build:** (no aplica; sin compilacion)
+- **Test:** pruebas manuales via API (`/api/catalog|status|launch|stop`) y navegador en `http://127.0.0.1:18890`
+- **Run:** `app/run.cmd` o `python app/server.py --port 18890`
+- **Lint / Format:** (ninguno)

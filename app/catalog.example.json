@@ -1,0 +1,579 @@
+{
+  "schema": "motores-modelos/v1-example",
+  "generated": "2026-12-22",
+  "reference_protocol": {
+    "description": "Velocidades medidas con las 4 pruebas de calidad (Tetris, Mario Kart, Castillo, Castillo+Kart), salida HTML autocontenida, temperature 0.7, top_p 0.95, razonamiento activo, max_tokens 131072, streaming.",
+    "metric": "timings.predicted_per_second (decode)",
+    "tests": [
+      "tetris",
+      "kart",
+      "castillo",
+      "castillo_kart"
+    ]
+  },
+  "common": {
+    "preferred_host": "0.0.0.0",
+    "preferred_port": 18888,
+    "notes": "Usar un único motor a la vez en el puerto 18888; en Strata/PolyStrata el ID puede variar según el perfil (normalmente qwen4-35b-a3b-ud-q4_k_xl); Basalt usa local-model; Magnitude usa su model_id local. Verificar con GET /v1/models antes de chats."
+  },
+  "engines": [
+    {
+      "id": "strata-0.1.77",
+      "name": "Strata 0.1.77 (oficial)",
+      "version": "0.1.77",
+      "kind": "strata",
+      "exe": "<RUTA>",
+      "launch": {
+        "runner": "<RUTA>",
+        "server_script": "<RUTA>",
+        "cwd": "<RUTA>",
+        "args_template": [
+          "-I",
+          "-B",
+          "-X",
+          "utf8",
+          "{server_script}",
+          "--engine",
+          "strata",
+          "--config",
+          "{config}",
+          "--port",
+          "{port}",
+          "--no-api-key"
+        ],
+        "env": {
+          "QWEN4_DIR": "<RUTA>",
+          "STRATA_DATA_DIR": "<RUTA>",
+          "STRATA_COMPONENTS_DIR": "<RUTA>",
+          "STRATA_INSTALL_DIR": "<RUTA>",
+          "STRATA_RUNTIME_DIR": "<RUTA>",
+          "STRATA_PROFILE_DIR": "<RUTA>",
+          "STRATA_HOME": "<RUTA>",
+          "LOCALAPPDATA": "<RUTA>",
+          "STRATA_ROUTE_TAIL_SKIP": "0",
+          "PYTHONUTF8": "1"
+        },
+        "host": "0.0.0.0",
+        "port": 18888,
+        "api_base": "http://127.0.0.1:18888/v1"
+      },
+      "reference": {
+        "metric": "timings.predicted_per_second",
+        "avg_tok_s": 87.9,
+        "note": "media de los modelos con 4/4 pruebas de calidad (IQ4_XS, UD, Ukisai)"
+      },
+      "models": [
+        {
+          "id": "swift-iq4xs",
+          "name": "Swift Qwen4 IQ4_XS propio + DFlash2",
+          "quant": "IQ4_XS",
+          "size_gb": 28.37,
+          "weights": "<RUTA>",
+          "config": "<RUTA>",
+          "display_name": "q-IQ4XS calidad-primero",
+          "model_id": "qwen4-35b-a3b-ud-q4_k_xl",
+          "args": [
+            "--pack",
+            "<RUTA>",
+            "--native",
+            "<RUTA>",
+            "--native-dense-gguf",
+            "<RUTA>",
+            "--ple-gguf",
+            "<RUTA>",
+            "--expert-profile",
+            "<RUTA>",
+            "--expert-cache",
+            "auto",
+            "--prefill",
+            "auto",
+            "--vram-reserve-mib",
+            "1152",
+            "--kv",
+            "fp16",
+            "--spec",
+            "2",
+            "--max-context",
+            "262144",
+            "--kv-resident",
+            "16384",
+            "--ple-io",
+            "ram",
+            "--lookup-max-t",
+            "0",
+            "--suffix-draft",
+            "0",
+            "--vision",
+            "--draft",
+            "dflash2",
+            "--draft-model",
+            "<RUTA>",
+            "--draft-fallback",
+            "none",
+            "--mtp-draft-vocab",
+            "<RUTA>",
+            "--draft-tap",
+            "block-input",
+            "--draft-conf",
+            "0.35"
+          ],
+          "env": {
+            "STRATA_ADAPT_FETCH": "0"
+          },
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 89.0,
+              "kart": 96.8,
+              "castillo": 93.8,
+              "castillo_kart": 94.4
+            },
+            "avg_tok_s": 93.5,
+            "tests": 4
+          }
+        },
+        {
+          "id": "swift-q4km-own",
+          "name": "Swift Qwen4 Q4_K_M propio + DFlash2",
+          "quant": "Q4_K_M",
+          "size_gb": 33.04,
+          "weights": "<RUTA>",
+          "config": "<RUTA>",
+          "display_name": "q-Q4KM calidad-primero",
+          "model_id": "qwen4-35b-a3b-ud-q4_k_xl",
+          "args": [
+            "--pack",
+            "<RUTA>",
+            "--native",
+            "<RUTA>",
+            "--native-dense-gguf",
+            "<RUTA>",
+            "--ple-gguf",
+            "<RUTA>",
+            "--expert-profile",
+            "<RUTA>",
+            "--expert-cache",
+            "auto",
+            "--prefill",
+            "auto",
+            "--vram-reserve-mib",
+            "1152",
+            "--kv",
+            "fp16",
+            "--spec",
+            "2",
+            "--max-context",
+            "262144",
+            "--kv-resident",
+            "16384",
+            "--ple-io",
+            "ram",
+            "--lookup-max-t",
+            "0",
+            "--suffix-draft",
+            "0",
+            "--vision",
+            "--draft",
+            "dflash2",
+            "--draft-model",
+            "<RUTA>",
+            "--draft-fallback",
+            "none",
+            "--mtp-draft-vocab",
+            "<RUTA>",
+            "--draft-tap",
+            "block-input",
+            "--draft-conf",
+            "0.35"
+          ],
+          "env": {
+            "STRATA_ADAPT_FETCH": "0"
+          },
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 90.1,
+              "kart": 87.4,
+              "castillo": 90.4,
+              "castillo_kart": null
+            },
+            "avg_tok_s": 89.3,
+            "tests": 3
+          },
+          "note": "prueba de calidad parcial 3/4 (Castillo+Kart no ejecutado; variante retirada de la comparativa)"
+        },
+        {
+          "id": "ud-q4kxl",
+          "name": "UD-Q4_K_XL (Unsloth) + DFlash2",
+          "quant": "UD-Q4_K_XL",
+          "size_gb": 33.75,
+          "weights": "<RUTA>",
+          "config": "<RUTA>",
+          "display_name": "q-UD-Q4_K_XL calidad-primero",
+          "model_id": "qwen4-35b-a3b-ud-q4_k_xl",
+          "args": [
+            "--pack",
+            "<RUTA>",
+            "--native",
+            "<RUTA>",
+            "--native-dense-gguf",
+            "<RUTA>",
+            "--ple-gguf",
+            "<RUTA>",
+            "--expert-profile",
+            "<RUTA>",
+            "--expert-cache",
+            "auto",
+            "--prefill",
+            "auto",
+            "--vram-reserve-mib",
+            "1152",
+            "--kv",
+            "fp16",
+            "--spec",
+            "2",
+            "--max-context",
+            "262144",
+            "--kv-resident",
+            "16384",
+            "--ple-io",
+            "ram",
+            "--lookup-max-t",
+            "0",
+            "--suffix-draft",
+            "0",
+            "--vision",
+            "--draft",
+            "dflash2",
+            "--draft-model",
+            "<RUTA>",
+            "--draft-fallback",
+            "none",
+            "--mtp-draft-vocab",
+            "<RUTA>",
+            "--draft-tap",
+            "block-input",
+            "--draft-conf",
+            "0.35"
+          ],
+          "env": {
+            "STRATA_ADAPT_FETCH": "0"
+          },
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 80.5,
+              "kart": 81.4,
+              "castillo": 85.5,
+              "castillo_kart": 85.3
+            },
+            "avg_tok_s": 83.2,
+            "tests": 4
+          }
+        },
+        {
+          "id": "ukisai-q4km",
+          "name": "Ukisai Swift Q4_K_M + DFlash2",
+          "quant": "Q4_K_M",
+          "size_gb": 32.77,
+          "weights": "<RUTA>",
+          "config": "<RUTA>",
+          "display_name": "q-UKISAI calidad-primero",
+          "model_id": "qwen4-35b-a3b-ud-q4_k_xl",
+          "args": [
+            "--pack",
+            "<RUTA>",
+            "--native",
+            "<RUTA>",
+            "--native-dense-gguf",
+            "<RUTA>",
+            "--ple-gguf",
+            "<RUTA>",
+            "--expert-profile",
+            "<RUTA>",
+            "--expert-cache",
+            "auto",
+            "--prefill",
+            "auto",
+            "--vram-reserve-mib",
+            "1152",
+            "--kv",
+            "fp16",
+            "--spec",
+            "2",
+            "--max-context",
+            "262144",
+            "--kv-resident",
+            "16384",
+            "--ple-io",
+            "ram",
+            "--lookup-max-t",
+            "0",
+            "--suffix-draft",
+            "0",
+            "--vision",
+            "--draft",
+            "dflash2",
+            "--draft-model",
+            "<RUTA>",
+            "--draft-fallback",
+            "none",
+            "--mtp-draft-vocab",
+            "<RUTA>",
+            "--draft-tap",
+            "block-input",
+            "--draft-conf",
+            "0.35"
+          ],
+          "env": {
+            "STRATA_ADAPT_FETCH": "0"
+          },
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 85.9,
+              "kart": 86.3,
+              "castillo": 87.0,
+              "castillo_kart": 88.6
+            },
+            "avg_tok_s": 87.0,
+            "tests": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "polystrata-poly.16",
+      "name": "PolyStrata 0.2.20-poly.16",
+      "version": "0.2.20-poly.16",
+      "kind": "poly",
+      "exe": "<RUTA>",
+      "launch": {
+        "runner": "<RUTA>",
+        "server_script": "<RUTA>",
+        "cwd": "<RUTA>",
+        "args_template": [
+          "-I",
+          "-B",
+          "-X",
+          "utf8",
+          "{server_script}",
+          "--engine",
+          "strata",
+          "--config",
+          "{config}",
+          "--port",
+          "{port}",
+          "--no-api-key"
+        ],
+        "env": {
+          "PYTHONUTF8": "1"
+        },
+        "host": "0.0.0.0",
+        "port": 18888,
+        "api_base": "http://127.0.0.1:18888/v1"
+      },
+      "reference": {
+        "metric": "timings.predicted_per_second",
+        "avg_tok_s": 87.6,
+        "note": "PolyStrata · Swift IQ4_XS propio"
+      },
+      "models": [
+        {
+          "id": "swift-iq4xs-poly",
+          "name": "Swift Qwen4 IQ4_XS propio (PolyStrata)",
+          "quant": "IQ4_XS",
+          "size_gb": 28.37,
+          "weights": "<RUTA>",
+          "config": "<RUTA>",
+          "model_id": "qwen4-35b-a3b-ud-q4_k_xl",
+          "args": [
+            "--model",
+            "<RUTA>",
+            "--max-context",
+            "262144",
+            "--expert-profile",
+            "<RUTA>",
+            "--vram-reserve-mib",
+            "256",
+            "--draft-model",
+            "<RUTA>",
+            "--draft-vocab-file",
+            "<RUTA>",
+            "--draft-head-q4",
+            "--vram-pool"
+          ],
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 81.5,
+              "kart": 86.5,
+              "castillo": 94.4,
+              "castillo_kart": 87.8
+            },
+            "avg_tok_s": 87.6,
+            "tests": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "basalt-0.6.2-sm86",
+      "name": "Basalt 0.6.2 sm86",
+      "version": "0.6.2",
+      "kind": "basalt",
+      "exe": "<RUTA>",
+      "launch": {
+        "cwd": "<RUTA>",
+        "args_template": [
+          "serve",
+          "--config",
+          "{config}"
+        ],
+        "env": {
+          "PYTHONUTF8": "1"
+        },
+        "host": "0.0.0.0",
+        "port": 18888,
+        "api_base": "http://127.0.0.1:18888/v1"
+      },
+      "reference": {
+        "metric": "timings.predicted_per_second",
+        "avg_tok_s": 51.6,
+        "note": "media de UD-Q4_K_XL y Swift IQ2_S"
+      },
+      "models": [
+        {
+          "id": "basalt-ud",
+          "name": "Basalt · Qwen4 35B-A3B UD-Q4_K_XL",
+          "quant": "Q4_K_XL (basalt)",
+          "size_gb": 34.35,
+          "weights": "<RUTA>",
+          "config": "<RUTA>",
+          "model_id": "local-model",
+          "params": {
+            "kv": "q4_0",
+            "max_context": 262144,
+            "expert_cache_mib": 1024,
+            "prefill": 8192,
+            "spec": 0,
+            "vision": "off"
+          },
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 44.4,
+              "kart": 45.4,
+              "castillo": 45.2,
+              "castillo_kart": 46.0
+            },
+            "avg_tok_s": 45.3,
+            "tests": 4
+          }
+        },
+        {
+          "id": "basalt-iq2s",
+          "name": "Basalt · Swift IQ2_S (2 bits)",
+          "quant": "IQ2_S (basalt)",
+          "size_gb": 34.35,
+          "weights": "<RUTA>",
+          "config": "<RUTA>",
+          "model_id": "local-model",
+          "params": {
+            "kv": "q4_0",
+            "max_context": 262144,
+            "expert_cache_mib": 1024,
+            "prefill": 8192,
+            "spec": 0
+          },
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 58.1,
+              "kart": 57.6,
+              "castillo": 57.5,
+              "castillo_kart": 58.2
+            },
+            "avg_tok_s": 57.9,
+            "tests": 4
+          },
+          "note": "2 bits; menor calidad, incluida solo como referencia/velocidad"
+        }
+      ]
+    },
+    {
+      "id": "magnitude-0.3.48",
+      "name": "Magnitude 0.3.48",
+      "version": "0.3.48",
+      "kind": "magnitude",
+      "cli": "<RUTA>",
+      "launch": {
+        "mode": "multi_step",
+        "steps": [
+          {
+            "cmd": "{cli}",
+            "args": [
+              "serve"
+            ],
+            "background": true,
+            "ready_url": "http://127.0.0.1:10100/inference/v1/models"
+          },
+          {
+            "cmd": "{cli}",
+            "args": [
+              "models",
+              "context",
+              "{model_id}",
+              "512k"
+            ]
+          },
+          {
+            "cmd": "{cli}",
+            "args": [
+              "models",
+              "load",
+              "{model_id}"
+            ]
+          },
+          {
+            "cmd": "<RUTA>",
+            "args": [
+              "<RUTA>"
+            ],
+            "background": true,
+            "ready_url": "http://127.0.0.1:18888/v1/models"
+          }
+        ],
+        "backend_url": "http://127.0.0.1:10100/inference/v1",
+        "proxy_script": "<RUTA>",
+        "host": "0.0.0.0",
+        "port": 18888,
+        "api_base": "http://127.0.0.1:18888/v1"
+      },
+      "reference": {
+        "metric": "timings.predicted_per_second",
+        "avg_tok_s": 40.0,
+        "note": "Magnitude · Qwen4 35B-A3B (UD-Q4_K_XL)"
+      },
+      "models": [
+        {
+          "id": "magnitude-qwen4-ud",
+          "name": "Magnitude · Qwen4 35B-A3B (UD-Q4_K_XL)",
+          "quant": "Q4_K_XL (local)",
+          "size_gb": 37.1,
+          "weights": "<RUTA>",
+          "model_id": "local:qwen4-35b-a3b-q4_k_m:d5a8fa3058a8",
+          "params": {
+            "context": "512k",
+            "drafter_available": "Magnitude DFlash2 (no descargado)",
+            "source": "auto-descubierto en D:\\llm\\models"
+          },
+          "reference": {
+            "per_test_tok_s": {
+              "tetris": 32.2,
+              "kart": 31.8,
+              "castillo": 47.0,
+              "castillo_kart": 48.8
+            },
+            "avg_tok_s": 40.0,
+            "tests": 4
+          }
+        }
+      ]
+    }
+  ],
+  "note": "EJEMPLO: sustituye <RUTA> por rutas reales de la maquina (ver instructionsllm.md)."
+}

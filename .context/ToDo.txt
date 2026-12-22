@@ -1,0 +1,30 @@
+# Project ToDo
+
+## Completado
+- [x] Inicializar workflow desde template.
+- [x] Bootstrap de sesión (Memory/Summary/ToDo/arquitectura leídos).
+- [x] Generar el proyecto del launcher de LLM (modo autónomo):
+  - [x] Memory.txt sección 1 + Project_Architecture.md (resumen ejecutivo).
+  - [x] Catálogo de motores/modelos en app/catalog.json (self-contained).
+  - [x] Backend app/server.py (catálogo, estado, lanzar, parar, logs).
+  - [x] UI app/static + locales/strings.tsv (EN/ES) + favicon.
+  - [x] run.cmd de arranque.
+  - [x] Probar: API (lanzar/parar strata-ud), readiness con servidor fake, UI en navegador.
+- [x] Systray (pystray+pillow): abrir interfaz, abrir chat, cambiar modelo (switch), salir; tooltip con modelo cargado.
+- [x] Chat SSE (`/api/chat`) + página `chat.html` + botón Chat en la UI.
+- [x] Probar: switch/ready con fake server, chat 409 sin motor, UI con chat sin errores.
+- [x] Ejecutable autocontenido: `app/DNXLLMLauncher.exe` (PyInstaller onefile, noconsole); config externa = catalog.json + locales/strings.tsv + logs. `build.cmd` regenera; `run.cmd` usa el exe si existe.
+- [x] `instructionsllm.md` en la raíz: esquema del catálogo + detección/validación para otra máquina.
+- [x] Prueba de humo del exe: launch strata-ud (18894) → starting → stop → puerto liberado.
+- [x] Botón «Abrir interfaz» (sustituye a «Chat»): abre http://<ip>:<puerto del motor>; systray «Open interface» igual. Chat queda en /chat.html (systray «Open chat»).
+- [x] Exe reconstruido tras el cambio (build.cmd) y UI verificada en navegador (click abre 18888; confirmado por el usuario tras refrescar).
+- [x] Icono del systray desde fichero junto al exe (`<nombre>.ico`/`<nombre>.png`); `resources/DNXLLMLauncher.png` copiado a `app/` y `DNXLLMLauncher.ico` generado para el build.
+
+## En Progreso
+- (nada)
+
+## Pendiente
+- [ ] Consolidar sesión con /updateproject al cerrar.
+- [ ] Crear `.context/Project_Rules.txt` con módulos de conocimiento activos.
+- [ ] Poblar dominios RAG en `.context/memory/` según necesidad.
+- [ ] (Opcional) Regenerar `General/motores-modelos.json` si cambian los perfiles y copiar de nuevo a `app/catalog.json`.

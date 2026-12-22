@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat — DNX LLM Launcher</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h16v12H8l-4 4z' fill='none' stroke='%230078d4' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .chat-wrap { max-width: 860px; margin: 0 auto; padding: var(--space4) var(--space5); display: flex; flex-direction: column; gap: var(--space3); min-height: 100vh; }
+  .chat-head { display: flex; align-items: center; gap: var(--space2); }
+  .chat-head h1 { font-size: var(--fontSubtitle); font-weight: 600; margin: 0; flex: 1; }
+  .chat-model { font-size: var(--fontCaption); color: var(--colorNeutralForeground2); }
+  .chat-log { flex: 1; display: flex; flex-direction: column; gap: var(--space2); overflow-y: auto; padding: var(--space2) 0; }
+  .bubble { max-width: 80%; padding: var(--space2) var(--space3); border-radius: var(--radiusCard); border: 1px solid var(--colorNeutralStroke1); background: var(--colorNeutralBackground1); white-space: pre-wrap; }
+  .bubble.user { align-self: flex-end; background: var(--colorBrandBackground); border-color: var(--colorBrandBackground); color: #fff; }
+  .chat-form { display: flex; gap: var(--space2); }
+  .chat-form textarea { flex: 1; resize: vertical; min-height: 44px; font: inherit; color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: var(--radiusControl); padding: var(--space2); }
+  .chat-form textarea:focus-visible { outline: 2px solid var(--colorBrandForeground1); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<div class="chat-wrap">
+  <div class="chat-head">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    <h1 data-i18n="Chat">Chat</h1>
+    <span id="chat-model" class="chat-model">—</span>
+  </div>
+  <div id="chat-log" class="chat-log" aria-live="polite"></div>
+  <form id="chat-form" class="chat-form">
+    <textarea id="chat-input" rows="2" placeholder="..."></textarea>
+    <button class="btn primary" id="chat-send" type="submit">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8-8-2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <span data-i18n="Send">Send</span>
+    </button>
+  </form>
+</div>
+<script src="chat.js"></script>
+</body>
+</html>

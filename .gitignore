@@ -1,0 +1,26 @@
+# Entorno / IDE
+node_modules/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Entorno compartido (si alguien lo copia dentro del proyecto)
+agent-shared.env
+.dnxcreds
+
+# Python
+__pycache__/
+*.pyc
+
+# Artefactos de build/empaquetado
+build/
+dist/
+app/DNXLLMLauncher.exe
+
+# Configuracion de maquina (el repo lleva solo catalog.example.json)
+app/catalog.json
+
+# Logs
+*.log
+hs_err_pid*.log

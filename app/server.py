@@ -36,6 +36,8 @@ DEFAULT_ENGINE_PORT = 18888
 READY_TIMEOUT = 900  # segundos esperando a que el motor este listo
 
 TASKKILL = "taskkill"
+# Evitar ventanas de consola al lanzar motores/CLI desde el exe --noconsole.
+CREATE_NO_WINDOW = 0x08000000
 
 
 def log(msg):
@@ -271,7 +273,7 @@ class Launcher:
         p = subprocess.Popen(
             cmd, cwd=str(cwd), env=env,
             stdout=log_file, stderr=subprocess.STDOUT,
-            creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+            creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | CREATE_NO_WINDOW,
         )
         with RUN.lock:
             RUN.pids.append(p.pid)
@@ -288,7 +290,8 @@ class Launcher:
                 for pre in launch.get("pre_steps", []):
                     pre_cmd = [a.replace("{cli}", engine.get("cli", ""))
                                .replace("{model}", model.get("id", "")) for a in pre]
-                    subprocess.run(pre_cmd, capture_output=True, timeout=60)
+                    subprocess.run(pre_cmd, capture_output=True, timeout=60,
+                                   creationflags=CREATE_NO_WINDOW)
                 cmd = self._build_cmd(engine, model, port)
                 env = self._build_env(engine, model)
                 p = self._spawn(cmd, env, launch.get("cwd", ROOT), log_file)
@@ -336,7 +339,8 @@ class Launcher:
                 log_file.write(f"\n$ {' '.join(full)}\n")
                 log_file.flush()
                 r = subprocess.run(full, cwd=engine.get("launch", {}).get("cwd", ROOT),
-                                   env=env, capture_output=True, text=True, timeout=120)
+                                   env=env, capture_output=True, text=True, timeout=120,
+                                   creationflags=CREATE_NO_WINDOW)
                 log_file.write(r.stdout or "")
                 log_file.write(r.stderr or "")
                 if r.returncode != 0:

@@ -573,6 +573,49 @@
           }
         }
       ]
+    },
+    {
+      "id": "lemonade-example",
+      "name": "Lemonade (ejemplo GPD-WIN5)",
+      "version": "ejemplo",
+      "kind": "lemonade",
+      "cli": "<RUTA>D:\\Tools\\lemonade\\bin\\lemonade.exe",
+      "launch": {
+        "pre_steps": [
+          [
+            "<RUTA>D:\\Tools\\lemonade\\bin\\lemonade.exe",
+            "alias",
+            "remove",
+            "local-model"
+          ],
+          [
+            "<RUTA>D:\\Tools\\lemonade\\bin\\lemonade.exe",
+            "alias",
+            "add",
+            "local-model",
+            "{model}"
+          ]
+        ],
+        "runner": "<RUTA>D:\\Tools\\lemonade\\bin\\lemonade.exe",
+        "args_template": [
+          "run",
+          "extra.{model}"
+        ],
+        "host": "0.0.0.0",
+        "port": 18888,
+        "api_base": "http://127.0.0.1:18888/v1",
+        "note": "alias local-model gestionado a mano: pre_steps lo reapuntan antes de run"
+      },
+      "models": [
+        {
+          "id": "qwen4-uncensored",
+          "name": "Qwen4 Uncensored (content limpio + tool_calls)",
+          "quant": "ejemplo",
+          "reference": {
+            "note": "modelo verificado para OpenCode"
+          }
+        }
+      ]
     }
   ],
   "note": "EJEMPLO: sustituye <RUTA> por rutas reales de la maquina (ver instructionsllm.md)."

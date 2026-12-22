@@ -43,8 +43,15 @@ def log(msg):
 
 
 def load_catalog():
-    with open(CATALOG_PATH, encoding="utf-8") as f:
-        return json.load(f)
+    if CATALOG_PATH.exists():
+        with open(CATALOG_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    # máquina nueva sin catálogo propio: usa el ejemplo empaquetado
+    p = ASSET_DIR / "catalog.example.json"
+    if p.exists():
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    return {"engines": []}
 
 
 def api_ready(port):
@@ -82,6 +89,11 @@ class EngineRun:
         self.phase = "stopped"  # stopped | starting | ready | error
         self.message = ""
         self.model_api_id = None
+        self.live = None        # {"state", "tok_s", "tok_s_mean"} del motor
+        self.last_tok = None    # última lectura no nula (para mantenerla en pantalla)
+        self.max_tok_s = 0.0    # pico de tok_s observado en la sesión
+        self.tok_sum = 0.0      # suma de lecturas para la media propia
+        self.tok_n = 0
 
     def snapshot(self):
         with self.lock:
@@ -95,10 +107,49 @@ class EngineRun:
                 "uptime": (time.time() - self.started_at) if (self.phase in ("starting", "ready") and self.started_at) else 0,
                 "pids": list(self.pids),
                 "model_api_id": self.model_api_id,
+                "live": self.live,
+                "max_tok_s": self.max_tok_s,
             }
 
 
 RUN = EngineRun()
+SERVER = None
+
+
+def _quit_server():
+    LAUNCHER.stop()
+    if SERVER is not None:
+        SERVER.shutdown()
+    os._exit(0)
+
+
+def fetch_live(kind, port):
+    """Lee la velocidad que el motor ya publica; None si no aplica o no responde."""
+    try:
+        if kind in ("strata", "poly"):
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=1.5) as r:
+                data = json.load(r)
+            live = data.get("live", {})
+            return {"state": live.get("state"), "tok_s": live.get("tok_s"),
+                    "tok_s_mean": live.get("tok_s_mean")}
+        if kind == "llamacpp":
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=1.5) as r:
+                body = r.read().decode("utf-8", "replace")
+            for line in body.splitlines():
+                if line.startswith("llamacpp:predicted_tokens_seconds "):
+                    return {"state": "decode", "tok_s": float(line.split()[-1]),
+                            "tok_s_mean": None}
+            return None
+        if kind == "lemonade":
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/stats", timeout=1.5) as r:
+                data = json.load(r)
+            active = (data.get("live", {}) or {}).get("active_requests") or 0
+            return {"state": "decode" if active else "idle",
+                    "tok_s": data.get("tokens_per_second"),
+                    "tok_s_mean": data.get("tokens_per_second")}
+    except Exception:
+        pass
+    return None
 
 
 class Launcher:
@@ -139,9 +190,17 @@ class Launcher:
             RUN.started_at = time.time()
             RUN.phase = "starting"
             RUN.message = "Starting engine..."
+            RUN.live = None
+            RUN.last_tok = None
+            RUN.max_tok_s = 0.0
+            RUN.tok_sum = 0.0
+            RUN.tok_n = 0
         self.stop_event.clear()
         self.thread = threading.Thread(target=self._run_engine, args=(engine, model, port, log_path), daemon=True)
         self.thread.start()
+        self.metrics_thread = threading.Thread(target=self._watch_metrics,
+                                               args=(engine.get("kind"), port), daemon=True)
+        self.metrics_thread.start()
         return True, "Engine launched"
 
     def stop(self):
@@ -156,6 +215,32 @@ class Launcher:
             RUN.model_api_id = None
         log("engine stopped")
         return True, "Engine stopped"
+
+    def reset_metrics(self):
+        """Botón de reset: borra pico, media y última lectura registrada."""
+        with RUN.lock:
+            RUN.max_tok_s = 0.0
+            RUN.last_tok = None
+            RUN.live = None
+            RUN.tok_sum = 0.0
+            RUN.tok_n = 0
+        log("metrics reset")
+
+    # ---------- métricas en vivo (solo lectura del motor) ----------
+
+    def _watch_metrics(self, kind, port):
+        """Sondea la velocidad que el motor ya publica y guarda el pico."""
+        while True:
+            with RUN.lock:
+                phase = RUN.phase
+            if phase not in ("starting", "ready"):
+                return
+            live = fetch_live(kind, port)
+            with RUN.lock:
+                RUN.live = live
+                if live and live.get("tok_s") and live["tok_s"] > RUN.max_tok_s:
+                    RUN.max_tok_s = live["tok_s"]
+            time.sleep(2)
 
     def switch(self, engine_id, model_id, port):
         """Descarga el modelo actual y carga el nuevo."""
@@ -199,6 +284,11 @@ class Launcher:
                 if launch.get("mode") == "multi_step":
                     self._run_steps(engine, launch, model, port, log_file)
                     return
+                # pasos previos (p. ej. alias de Lemonade: {model} sin prefijo extra.)
+                for pre in launch.get("pre_steps", []):
+                    pre_cmd = [a.replace("{cli}", engine.get("cli", ""))
+                               .replace("{model}", model.get("id", "")) for a in pre]
+                    subprocess.run(pre_cmd, capture_output=True, timeout=60)
                 cmd = self._build_cmd(engine, model, port)
                 env = self._build_env(engine, model)
                 p = self._spawn(cmd, env, launch.get("cwd", ROOT), log_file)
@@ -282,6 +372,7 @@ class Launcher:
             a = a.replace("{server_script}", launch.get("server_script", ""))
             a = a.replace("{config}", model.get("config", ""))
             a = a.replace("{port}", str(port))
+            a = a.replace("{model}", model.get("id", ""))
             args.append(a)
         return [runner] + args
 
@@ -365,6 +456,38 @@ class Handler(SimpleHTTPRequestHandler):
                 except Exception:
                     pass
             return self._send_json(200, {"reachable": reachable, "status": status})
+        if path == "/api/metrics":
+            qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+            params = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
+            snap = RUN.snapshot()
+            eid = params.get("engine_id") or snap.get("engine_id") or ""
+            kind = None
+            for e in load_catalog()["engines"]:
+                if e["id"] == eid:
+                    kind = e.get("kind")
+                    break
+            try:
+                port = int(params.get("port") or 0) or snap.get("port") or DEFAULT_ENGINE_PORT
+            except ValueError:
+                port = snap.get("port") or DEFAULT_ENGINE_PORT
+            live = fetch_live(kind, port) if kind else None
+            cur = (live or {}).get("tok_s")
+            with RUN.lock:
+                if cur:
+                    RUN.tok_sum += cur
+                    RUN.tok_n += 1
+                    RUN.last_tok = {"tok_s": cur}
+                    if cur > RUN.max_tok_s:
+                        RUN.max_tok_s = cur
+                last = RUN.last_tok or {}
+                mean = (RUN.tok_sum / RUN.tok_n) if RUN.tok_n else None
+                maxv = RUN.max_tok_s
+            out = {"available": bool(cur or last),
+                   "state": (live or {}).get("state"),
+                   "tok_s": cur if cur else last.get("tok_s"),
+                   "tok_s_mean": mean,
+                   "max_tok_s": maxv}
+            return self._send_json(200, out)
         if path == "/api/logs":
             qs = self.path.split("?", 1)[1] if "?" in self.path else ""
             n = 80
@@ -378,6 +501,20 @@ class Handler(SimpleHTTPRequestHandler):
                 with open(log_path, encoding="utf-8", errors="replace") as f:
                     lines = f.read().splitlines()[-n:]
             return self._send_json(200, {"lines": lines, "log_path": log_path})
+        if path == "/icon":
+            for name, ctype in (("DNXLLMLauncher.ico", "image/x-icon"),
+                                ("DNXLLMLauncher.png", "image/png")):
+                p = CONFIG_DIR / name
+                if p.exists():
+                    data = p.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+            return self._send_json(404, {"error": "no icon"})
         if path == "/locales/strings.tsv":
             p = LOCALES / "strings.tsv"
             if p.exists():
@@ -397,6 +534,9 @@ class Handler(SimpleHTTPRequestHandler):
             body = self._read_json()
         except Exception:
             return self._send_json(400, {"error": "invalid JSON"})
+        if path == "/api/metrics/reset":
+            LAUNCHER.reset_metrics()
+            return self._send_json(200, {"ok": True})
         if path == "/api/launch":
             port = int(body.get("port") or DEFAULT_ENGINE_PORT)
             if not (1024 <= port <= 65535):
@@ -410,6 +550,10 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/stop":
             ok, msg = LAUNCHER.stop()
             return self._send_json(200 if ok else 409, {"ok": ok, "message": msg})
+        if path == "/api/quit":
+            self._send_json(200, {"ok": True, "message": "exiting"})
+            threading.Thread(target=_quit_server, daemon=True).start()
+            return
         if path == "/api/chat":
             return self._proxy_chat()
         return self._send_json(404, {"error": "not found"})
@@ -450,23 +594,38 @@ def main():
     ap.add_argument("--port", type=int, default=DEFAULT_UI_PORT, help="puerto de la UI (por defecto %(default)s)")
     ap.add_argument("--no-systray", action="store_true", help="sin icono en la bandeja")
     args = ap.parse_args()
-    server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    try:
+        server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    except OSError:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(
+            0,
+            f"El puerto {args.port} ya esta en uso.\n"
+            "Parece que el launcher ya esta corriendo: mira en la bandeja (iconos ocultos).",
+            "DNX LLM Launcher", 0x10)
+        return
     log(f"DNX LLM Launcher en http://0.0.0.0:{args.port} (UI) — catalogo en {CATALOG_PATH.name}")
+    global SERVER
+    SERVER = server
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    systray_ok = False
     if not args.no_systray:
         try:
-            import systray as dnx_systray
-            threading.Thread(target=dnx_systray.run, args=(server, LAUNCHER, RUN, args.port), daemon=True).start()
-            systray_ok = True
-            log("icono de bandeja activo")
+            import tray_native as dnx_systray
+            # icon.run() en el hilo principal (patrón verificado en pystray)
+            dnx_systray.run(server, LAUNCHER, RUN, args.port)
+            if dnx_systray.EXIT.is_set():
+                return
         except Exception as exc:
-            log(f"systray desactivado (instala pystray+pillow): {exc}")
+            log(f"systray desactivado: {exc}")
+            try:
+                LOG_DIR.mkdir(parents=True, exist_ok=True)
+                import traceback
+                (LOG_DIR / "systray-error.log").write_text(traceback.format_exc(), encoding="utf-8")
+            except Exception:
+                pass
     try:
         while True:
             time.sleep(1)
-            if systray_ok and not dnx_systray.alive():
-                break
     except KeyboardInterrupt:
         pass
     server.shutdown()

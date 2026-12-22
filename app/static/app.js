@@ -8,6 +8,7 @@ const state = {
   engineId: null,
   modelId: null,
   running: null, // snapshot de /api/status
+  live: null,    // métricas en vivo del motor (/api/metrics)
 };
 
 // ---------- i18n ----------
@@ -86,11 +87,7 @@ function renderEngines() {
     meta.className = "opt-meta";
     meta.textContent = engine.version || "";
     body.append(name, meta);
-    const speed = document.createElement("span");
-    speed.className = "opt-speed";
-    const avg = engine.reference && engine.reference.avg_tok_s;
-    speed.textContent = avg ? avg + " tok/s" : "";
-    btn.append(body, speed);
+    btn.append(body);
     btn.addEventListener("click", () => {
       state.engineId = engine.id;
       state.modelId = engine.models[0].id;
@@ -119,12 +116,18 @@ function renderModels() {
     const meta = document.createElement("span");
     meta.className = "opt-meta";
     const ref = model.reference || {};
-    meta.textContent = [model.quant, model.size_gb ? model.size_gb + " GB" : null,
-      ref.tests ? ref.tests + "/4" : null].filter(Boolean).join(" · ");
+    meta.textContent = [model.quant, model.size_gb ? model.size_gb + " GB" : null]
+      .filter(Boolean).join(" · ");
     body.append(name, meta);
     const speed = document.createElement("span");
     speed.className = "opt-speed";
-    if (ref.avg_tok_s) speed.textContent = ref.avg_tok_s + " tok/s";
+    const isLive = model.id === state.modelId &&
+                   state.live && state.live.available && state.live.tok_s_mean;
+    if (isLive && state.live && state.live.available && state.live.tok_s_mean) {
+      speed.textContent = state.live.tok_s_mean.toFixed(1) + " tok/s";
+    } else if (ref.avg_tok_s) {
+      speed.textContent = ref.avg_tok_s + " tok/s";
+    }
     btn.append(body, speed);
     btn.addEventListener("click", () => {
       state.modelId = model.id;
@@ -149,11 +152,15 @@ function renderStatus() {
   const r = state.running;
   const engine = r && r.engine_id ? state.catalog.engines.find((e) => e.id === r.engine_id) : null;
   const model = engine && r.model_id ? engine.models.find((m) => m.id === r.model_id) : null;
-  document.getElementById("st-engine").textContent = engine ? engine.name : "—";
-  document.getElementById("st-model").textContent = model ? model.name : "—";
   document.getElementById("st-port").textContent = r && r.port ? r.port : "—";
-  const avg = model && model.reference ? model.reference.avg_tok_s : null;
-  document.getElementById("st-speed").textContent = avg ? avg + " tok/s" : "—";
+  const m = state.live;
+  const live = !!(m && m.available);
+  const cur = live && m.tok_s ? m.tok_s : null;
+  const mean = live && m.tok_s_mean ? m.tok_s_mean : null;
+  const max = m && m.max_tok_s ? m.max_tok_s : null;
+  document.getElementById("st-speed").textContent = cur ? cur.toFixed(1) + " tok/s" : "—";
+  document.getElementById("st-avg").textContent = mean ? mean.toFixed(1) + " tok/s" : "—";
+  document.getElementById("st-max").textContent = max ? max.toFixed(1) + " tok/s" : "—";
   const base = engine && engine.launch && engine.launch.api_base
     ? engine.launch.api_base.replace("18888", String(r.port || 18888)) : "—";
   document.getElementById("st-api").textContent = base;
@@ -163,12 +170,23 @@ async function refreshStatus() {
   try {
     const res = await fetch("api/status", { cache: "no-store" });
     state.running = await res.json();
-    renderStatusChip();
-    renderStatus();
-    updateWebHref();
   } catch {
     /* servidor caído: mantener lo último */
   }
+  try {
+    const eng = currentEngine();
+    const portEl = document.getElementById("port");
+    const port = portEl && portEl.value ? portEl.value : "";
+    const res = await fetch(`api/metrics?engine_id=${encodeURIComponent(eng ? eng.id : "")}&port=${encodeURIComponent(port)}`,
+                            { cache: "no-store" });
+    state.live = await res.json();
+  } catch {
+    state.live = { available: false };
+  }
+  renderStatusChip();
+  renderStatus();
+  renderModels();
+  updateWebHref();
 }
 
 async function refreshLogs() {
@@ -250,6 +268,14 @@ document.getElementById("btn-lang").addEventListener("click", () => {
 
 document.getElementById("btn-launch").addEventListener("click", launch);
 document.getElementById("btn-stop").addEventListener("click", stop);
+document.getElementById("btn-reset-metrics").addEventListener("click", async () => {
+  try { await fetch("api/metrics/reset", { method: "POST", cache: "no-store" }); } catch { /* noop */ }
+  await refreshStatus();
+});
+document.getElementById("btn-quit").addEventListener("click", async () => {
+  try { await fetch("api/quit", { method: "POST" }); } catch { /* el servidor cae */ }
+  setMsg(t("Engine stopped"), "ok");
+});
 
 function webUrl() {
   const port = (state.running && state.running.port) ||

@@ -233,6 +233,7 @@ html, body {
 }
 .status-row > span { color: var(--colorNeutralForeground2); min-width: 110px; }
 .status-row > b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-row > #btn-reset-metrics { margin-left: auto; }
 
 /* ---------- logs ---------- */
 

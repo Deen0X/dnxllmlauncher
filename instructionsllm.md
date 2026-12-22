@@ -60,6 +60,12 @@ Reglas del esquema:
   Si no lo conoces, omite la clave; el launcher la captura al estar listo.
 - `reference` es opcional: velocidad medida, nunca estimada. Si no hay medida, omite
   `avg_tok_s` y `per_test_tok_s`.
+- Velocidad **en vivo** (solo lectura, el launcher no genera nada): el launcher la
+  obtiene del propio motor según `kind`: `strata`/`poly` → `GET /metrics`
+  (`live.tok_s`); `lemonade` → `GET /v1/stats` (`tokens_per_second`,
+  `live.active_requests`); `llamacpp` → `GET /metrics` Prometheus
+  (`llamacpp:predicted_tokens_seconds`, requiere arrancar el server con `--metrics`).
+  Cualquier otro `kind` no muestra velocidad en vivo.
 - Un motor solo puede estar corriendo a la vez; no pongas dos motores en el mismo puerto.
 
 ## 2. Qué detectar en la máquina destino
@@ -95,3 +101,21 @@ Reglas del esquema:
 
 Un `catalog.json` válido para la máquina destino, con al menos un motor y un modelo
 verificados mediante prueba de humo, y un resumen de qué se detectó / qué faltó.
+
+## 6. Lemonade (GPD-WIN5) y alias `local-model`
+
+En máquinas con Lemonade, `local-model` NO apunta al modelo cargado automáticamente:
+es un alias manual (`C:\Users\<U>\.cache\lemonade\aliases.json`). El launcher debe
+gestarlo con `pre_steps`, que se ejecutan ANTES de `lemonade run`:
+
+1. Comprobar que `LemonadeServer.exe` está activo en 18888.
+2. `lemonade.exe alias remove local-model >nul 2>&1`
+3. `lemonade.exe alias add local-model <modelo>`  (`<modelo>` sin prefijo `extra.`)
+4. `lemonade run extra.<modelo> [opciones...]`
+
+Verificación: `lemonade.exe status` → modelo `ready` en 18888; `GET /v1/models`
+con `id: "local-model"` y `checkpoint` al modelo; `POST /v1/chat/completions` con
+`"model": "local-model"` devuelve `content` limpio y `reasoning_content` aparte.
+No usar modelos cuyo chat template filtre el razonamiento en `content` (rompen
+`tool_calls` de OpenCode). En máquinas con Strata, `local-model` se resuelve solo:
+no crear alias.

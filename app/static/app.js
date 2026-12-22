@@ -121,8 +121,9 @@ function renderModels() {
     body.append(name, meta);
     const speed = document.createElement("span");
     speed.className = "opt-speed";
-    const isLive = model.id === state.modelId &&
-                   state.live && state.live.available && state.live.tok_s_mean;
+    const liveMid = state.live && state.live.model_id;
+    const isLive = !!(liveMid && state.live.available && state.live.tok_s_mean &&
+                      model.id === liveMid);
     if (isLive && state.live && state.live.available && state.live.tok_s_mean) {
       speed.textContent = state.live.tok_s_mean.toFixed(1) + " tok/s";
     } else if (ref.avg_tok_s) {
@@ -177,7 +178,7 @@ async function refreshStatus() {
     const eng = currentEngine();
     const portEl = document.getElementById("port");
     const port = portEl && portEl.value ? portEl.value : "";
-    const res = await fetch(`api/metrics?engine_id=${encodeURIComponent(eng ? eng.id : "")}&port=${encodeURIComponent(port)}`,
+    const res = await fetch(`api/metrics?engine_id=${encodeURIComponent(eng ? eng.id : "")}&port=${encodeURIComponent(port)}&sel=${encodeURIComponent(state.modelId || "")}`,
                             { cache: "no-store" });
     state.live = await res.json();
   } catch {

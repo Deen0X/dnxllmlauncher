@@ -96,6 +96,7 @@ class EngineRun:
         self.max_tok_s = 0.0    # pico de tok_s observado en la sesión
         self.tok_sum = 0.0      # suma de lecturas para la media propia
         self.tok_n = 0
+        self.last_model = None  # id de catálogo del modelo que dio la última lectura
 
     def snapshot(self):
         with self.lock:
@@ -197,6 +198,7 @@ class Launcher:
             RUN.max_tok_s = 0.0
             RUN.tok_sum = 0.0
             RUN.tok_n = 0
+            RUN.last_model = None
         self.stop_event.clear()
         self.thread = threading.Thread(target=self._run_engine, args=(engine, model, port, log_path), daemon=True)
         self.thread.start()
@@ -226,6 +228,7 @@ class Launcher:
             RUN.live = None
             RUN.tok_sum = 0.0
             RUN.tok_n = 0
+            RUN.last_model = None
         log("metrics reset")
 
     # ---------- métricas en vivo (solo lectura del motor) ----------
@@ -476,21 +479,25 @@ class Handler(SimpleHTTPRequestHandler):
                 port = snap.get("port") or DEFAULT_ENGINE_PORT
             live = fetch_live(kind, port) if kind else None
             cur = (live or {}).get("tok_s")
+            sel = params.get("sel") or ""
             with RUN.lock:
                 if cur:
                     RUN.tok_sum += cur
                     RUN.tok_n += 1
                     RUN.last_tok = {"tok_s": cur}
+                    RUN.last_model = sel or RUN.last_model
                     if cur > RUN.max_tok_s:
                         RUN.max_tok_s = cur
                 last = RUN.last_tok or {}
                 mean = (RUN.tok_sum / RUN.tok_n) if RUN.tok_n else None
                 maxv = RUN.max_tok_s
+                mid = RUN.last_model
             out = {"available": bool(cur or last),
                    "state": (live or {}).get("state"),
                    "tok_s": cur if cur else last.get("tok_s"),
                    "tok_s_mean": mean,
-                   "max_tok_s": maxv}
+                   "max_tok_s": maxv,
+                   "model_id": mid}
             return self._send_json(200, out)
         if path == "/api/logs":
             qs = self.path.split("?", 1)[1] if "?" in self.path else ""

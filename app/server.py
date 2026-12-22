@@ -29,7 +29,23 @@ else:
 STATIC = ASSET_DIR / "static"
 LOCALES = CONFIG_DIR / "locales"
 CATALOG_PATH = CONFIG_DIR / "catalog.json"
+METRICS_PATH = CONFIG_DIR / "metrics.json"
 LOG_DIR = CONFIG_DIR / "logs"
+
+
+def load_metrics():
+    if METRICS_PATH.exists():
+        try:
+            with open(METRICS_PATH, encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {}
+
+
+def save_metrics(data):
+    with open(METRICS_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
 
 DEFAULT_UI_PORT = 18890
 DEFAULT_ENGINE_PORT = 18888
@@ -91,12 +107,7 @@ class EngineRun:
         self.phase = "stopped"  # stopped | starting | ready | error
         self.message = ""
         self.model_api_id = None
-        self.live = None        # {"state", "tok_s", "tok_s_mean"} del motor
-        self.last_tok = None    # última lectura no nula (para mantenerla en pantalla)
-        self.max_tok_s = 0.0    # pico de tok_s observado en la sesión
-        self.tok_sum = 0.0      # suma de lecturas para la media propia
-        self.tok_n = 0
-        self.last_model = None  # id de catálogo del modelo que dio la última lectura
+        self.live = None        # última lectura en vivo del motor (para el monitor)
 
     def snapshot(self):
         with self.lock:
@@ -111,7 +122,6 @@ class EngineRun:
                 "pids": list(self.pids),
                 "model_api_id": self.model_api_id,
                 "live": self.live,
-                "max_tok_s": self.max_tok_s,
             }
 
 
@@ -194,11 +204,6 @@ class Launcher:
             RUN.phase = "starting"
             RUN.message = "Starting engine..."
             RUN.live = None
-            RUN.last_tok = None
-            RUN.max_tok_s = 0.0
-            RUN.tok_sum = 0.0
-            RUN.tok_n = 0
-            RUN.last_model = None
         self.stop_event.clear()
         self.thread = threading.Thread(target=self._run_engine, args=(engine, model, port, log_path), daemon=True)
         self.thread.start()
@@ -221,14 +226,8 @@ class Launcher:
         return True, "Engine stopped"
 
     def reset_metrics(self):
-        """Botón de reset: borra pico, media y última lectura registrada."""
-        with RUN.lock:
-            RUN.max_tok_s = 0.0
-            RUN.last_tok = None
-            RUN.live = None
-            RUN.tok_sum = 0.0
-            RUN.tok_n = 0
-            RUN.last_model = None
+        """Botón de reset: deja a 0 las métricas de todos los modelos."""
+        save_metrics({})
         log("metrics reset")
 
     # ---------- métricas en vivo (solo lectura del motor) ----------
@@ -240,11 +239,8 @@ class Launcher:
                 phase = RUN.phase
             if phase not in ("starting", "ready"):
                 return
-            live = fetch_live(kind, port)
             with RUN.lock:
-                RUN.live = live
-                if live and live.get("tok_s") and live["tok_s"] > RUN.max_tok_s:
-                    RUN.max_tok_s = live["tok_s"]
+                RUN.live = fetch_live(kind, port)
             time.sleep(2)
 
     def switch(self, engine_id, model_id, port):
@@ -479,26 +475,27 @@ class Handler(SimpleHTTPRequestHandler):
                 port = snap.get("port") or DEFAULT_ENGINE_PORT
             live = fetch_live(kind, port) if kind else None
             cur = (live or {}).get("tok_s")
+            eid = params.get("engine_id") or snap.get("engine_id") or ""
             sel = params.get("sel") or ""
-            with RUN.lock:
-                if cur:
-                    RUN.tok_sum += cur
-                    RUN.tok_n += 1
-                    RUN.last_tok = {"tok_s": cur}
-                    RUN.last_model = sel or RUN.last_model
-                    if cur > RUN.max_tok_s:
-                        RUN.max_tok_s = cur
-                last = RUN.last_tok or {}
-                mean = (RUN.tok_sum / RUN.tok_n) if RUN.tok_n else None
-                maxv = RUN.max_tok_s
-                mid = RUN.last_model
-            out = {"available": bool(cur or last),
+            key = f"{eid}/{sel}" if eid and sel else None
+            data = load_metrics()
+            entry = data.get(key, {}) if key else {}
+            if cur:
+                entry = dict(entry)
+                entry["sum"] = entry.get("sum", 0.0) + cur
+                entry["n"] = entry.get("n", 0) + 1
+                entry["max"] = max(entry.get("max", 0.0), cur)
+                data[key] = entry
+                save_metrics(data)
+            mean = (entry.get("sum", 0.0) / entry["n"]) if entry.get("n") else None
+            out = {"available": bool(cur or entry.get("n")),
                    "state": (live or {}).get("state"),
-                   "tok_s": cur if cur else last.get("tok_s"),
+                   "tok_s": cur,
                    "tok_s_mean": mean,
-                   "max_tok_s": maxv,
-                   "model_id": mid}
+                   "max_tok_s": entry.get("max")}
             return self._send_json(200, out)
+        if path == "/api/metrics/all":
+            return self._send_json(200, load_metrics())
         if path == "/api/logs":
             qs = self.path.split("?", 1)[1] if "?" in self.path else ""
             n = 80

@@ -121,13 +121,12 @@ function renderModels() {
     body.append(name, meta);
     const speed = document.createElement("span");
     speed.className = "opt-speed";
-    const liveMid = state.live && state.live.model_id;
-    const isLive = !!(liveMid && state.live.available && state.live.tok_s_mean &&
-                      model.id === liveMid);
-    if (isLive && state.live && state.live.available && state.live.tok_s_mean) {
-      speed.textContent = state.live.tok_s_mean.toFixed(1) + " tok/s";
-    } else if (ref.avg_tok_s) {
-      speed.textContent = ref.avg_tok_s + " tok/s";
+    const mrec = (state.metricsAll || {})[engine.id + "/" + model.id];
+    if (mrec && mrec.n) {
+      speed.textContent = t("average") + " " + (mrec.sum / mrec.n).toFixed(1) +
+        " · " + t("max") + " " + mrec.max.toFixed(1);
+    } else {
+      speed.textContent = "—";
     }
     btn.append(body, speed);
     btn.addEventListener("click", () => {
@@ -184,6 +183,10 @@ async function refreshStatus() {
   } catch {
     state.live = { available: false };
   }
+  try {
+    const res = await fetch("api/metrics/all", { cache: "no-store" });
+    state.metricsAll = await res.json();
+  } catch { /* noop */ }
   renderStatusChip();
   renderStatus();
   renderModels();
